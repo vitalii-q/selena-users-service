@@ -4,7 +4,7 @@ metadata:
   name: users-service
   namespace: selena-dev
 spec:
-  type: LoadBalancer
+  type: ClusterIP   # ClusterIP - is suitable for suitable for cross platform functionality / LoadBalancer - is suitable for testing via the browser
   selector:
     app.kubernetes.io/name: users-service
     app.kubernetes.io/component: application
