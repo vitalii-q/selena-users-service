@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Chart.Name }}
+  name: {{ include "users-service.name" . }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "users-service.labels" . | nindent 4 }}
@@ -9,17 +9,14 @@ spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ .Chart.Name }}
-      app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/component: application
+      app.kubernetes.io/name: {{ include "users-service.name" . }}
   template:
     metadata:
       labels:
         {{- include "users-service.labels" . | nindent 8 }}
-        app.kubernetes.io/component: application
     spec:
       containers:
-        - name: {{ .Chart.Name }}
+        - name: {{ include "users-service.name" . }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
@@ -29,19 +26,8 @@ spec:
               containerPort: {{ .Values.service.port }}
               protocol: TCP
           resources:
-            limits:
-              cpu: {{ .Values.resources.limits.cpu }}
-              memory: {{ .Values.resources.limits.memory }}
-            requests:
-              cpu: {{ .Values.resources.requests.cpu }}
-              memory: {{ .Values.resources.requests.memory }}
+            {{- toYaml .Values.resources | nindent 12 }}
           env:
-            - name: USERS_POSTGRES_DB_HOST
-              value: "{{ .Values.db.host }}"
-            - name: USERS_POSTGRES_DB_PORT_INNER
-              value: "{{ .Values.db.port }}"
-            - name: USERS_POSTGRES_DB_SSLMODE
-              value: {{ .Values.db.sslMode | quote }}
             - name: USERS_POSTGRES_DB_USER
               valueFrom:
                 secretKeyRef:
@@ -58,13 +44,13 @@ spec:
                   name: {{ .Values.db.secretName }}
                   key: POSTGRES_DB
             - name: RUN_MODE
-              value: "k8s"
+              value: {{ .Values.app.runMode | quote }}
           envFrom:
             - configMapRef:
-                name: {{ .Chart.Name }}-config
+                name: {{ .Values.configMap.name }}
           startupProbe:
             httpGet:
-              path: /test
+              path: {{ .Values.probes.path }}
               port: http
               scheme: HTTP
             periodSeconds: 5
@@ -72,7 +58,7 @@ spec:
             failureThreshold: 12
           livenessProbe:
             httpGet:
-              path: /test
+              path: {{ .Values.probes.path }}
               port: http
               scheme: HTTP
             periodSeconds: 10
