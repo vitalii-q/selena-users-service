@@ -1,17 +1,20 @@
-replicaCount: 2
+replicaCount: 1
 
 image:
   repository: selena-users-service
-  tag: amd64
-  pullPolicy: Never
+  tag: latest
+  pullPolicy: IfNotPresent
 
 service:
   type: ClusterIP
   port: 9065
 
 app:
-  env: "development"
-  port: "9065"
+  env: development
+  runMode: k8s
+
+configMap:
+  name: users-config
 
 resources:
   limits:
@@ -22,9 +25,19 @@ resources:
     memory: 128Mi
 
 db:
-  host: "host.minikube.internal"
-  port: 9265
-  sslMode: "disable"
-  secretName: "users-db-secret"
+  host: ""
+  port: "5432"
+  sslMode: require
+  secretName: users-db-secret
 
-runMode: "k8s"
+probes:
+  path: /health
+
+ingress:
+  enabled: false
+  name: users-service
+  className: ""
+  host: ""
+  path: /
+  pathType: Prefix
+  servicePort: 9065

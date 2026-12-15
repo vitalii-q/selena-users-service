@@ -1,0 +1,25 @@
+replicaCount: 2
+
+image:
+  repository: selena-users-service
+  tag: amd64
+  pullPolicy: Never
+
+app:
+  env: development
+  runMode: k8s
+
+db:
+  host: host.minikube.internal
+  port: "9265"
+  sslMode: disable
+  secretName: users-db-secret
+
+ingress:
+  enabled: true
+  name: users-service-local
+  className: traefik
+  host: users.selena.test
+  path: /
+  pathType: Prefix
+  servicePort: 9065

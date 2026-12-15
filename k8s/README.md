@@ -12,7 +12,46 @@ The base application resources target namespace `selena-dev` and use a ClusterIP
 
 The current image exposes `/health` and `/ready`; startup and liveness probes use `/health`. Readiness runs a SQL `SELECT 1` with `psql` and environment variables sourced from the Secret. It does not print credentials.
 
-The base application manifests and chart do not create a database, PVC, Ingress, or cloud resource. The chart's image pull policy is set for the preloaded local Minikube image; a future registry workflow can supply different image values without changing application code. The local Ingress exercise is maintained separately under `local/ingress/`.
+The base application manifests do not create a database, PVC, Ingress, or cloud resource. The Helm chart can create an optional Ingress when enabled. The local overlay is maintained in `helm/values-local.yaml`; it uses the preloaded local Minikube image and the existing Docker PostgreSQL service. The chart does not create or contain database credentials.
+
+## Helm chart
+
+The chart templates the same Deployment, ClusterIP Service, ConfigMap, probes, resource requests/limits, replica count, Secret references, and optional Ingress as the verified local setup. `helm/values.yaml` contains portable defaults. Local-only image, database network, replica, and Ingress settings are in `helm/values-local.yaml`.
+
+Validate and render the chart from the `users-service` repository root:
+
+```sh
+helm lint k8s/helm --values k8s/helm/values-local.yaml
+helm template users-service k8s/helm \
+  --namespace selena-dev \
+  --values k8s/helm/values-local.yaml
+```
+
+The namespace and `users-db-secret` must already exist. Install the chart into the existing local setup:
+
+```sh
+helm --kube-context selena-local upgrade --install users-service k8s/helm \
+  --namespace selena-dev \
+  --values k8s/helm/values-local.yaml \
+  --take-ownership --wait --timeout 180s
+```
+
+`--take-ownership` is needed for the initial adoption of resources previously applied with `kubectl`. Do not use it to adopt unrelated resources. Subsequent upgrades can omit the flag:
+
+```sh
+helm --kube-context selena-local upgrade users-service k8s/helm \
+  --namespace selena-dev \
+  --values k8s/helm/values-local.yaml \
+  --wait --timeout 180s
+```
+
+Check the release and app rollout:
+
+```sh
+helm --kube-context selena-local -n selena-dev status users-service
+kubectl --context=selena-local -n selena-dev rollout status deployment/users-service
+kubectl --context=selena-local -n selena-dev get pods,service,endpoints,ingress
+```
 
 ## Local Ingress on macOS with the Docker driver
 
@@ -29,11 +68,7 @@ helm --kube-context selena-local upgrade --install traefik traefik/traefik \
   --values k8s/local/ingress/traefik-values.yaml
 ```
 
-Apply the Users Ingress:
-
-```sh
-kubectl --context=selena-local apply -f k8s/local/ingress/ingress.yaml
-```
+With `ingress.enabled: true` in `helm/values-local.yaml`, the Helm release creates `users-service-local` from `helm/templates/ingress.yaml`. `local/ingress/ingress.yaml` is the equivalent standalone manifest for setups managed directly with `kubectl`; do not apply it separately while Helm manages the release.
 
 In one terminal, forward the controller's HTTP Service port:
 
